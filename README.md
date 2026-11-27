@@ -95,3 +95,81 @@ Line coverage 100% байхад mutation coverage ердөө 27% байна. Э�
 **Дүгнэлт:** Амьд мутант бүр спецификацад заасан зан төлөвийг (үсэг, голч, тэтгэлгийн хувь, хүчинтэй/хүчингүй оролт) бодитоор өөрчилдөг. Тиймээс тэдгээрийн аль нь ч equivalent биш, бүгд тест дутуугаас үүдэлтэй. Хоёр төрлийн дутагдал байна:
 - **Сул assertion** (`""`, return 0, `-=`, switch, `true`/`false` нөхцөл, 27 мутант). Тест кодыг ажиллуулдаг ч үр дүнг нь шалгадаггүй. **B1**-ээр засна.
 - **Зааг утга, хослолын тест дутуу** (boundary, `&&`-ийн нэг тал, хязгаарын оролт, 19 мутант). Тест зааг дээрх оролтыг огт өгдөггүй. **B2**-оор засна.
+
+---
+
+## Хэсэг B: Тестүүдийг хүчтэй болгох
+
+### B1 — Assertion-уудыг яг утгатай болгох
+
+Оролтуудыг starter-тэй **яг ижлээр** үлдээж, зөвхөн шалгалтуудыг солисон:
+
+| Starter (сул) | B1 (хүчтэй) |
+|---|---|
+| `assertNotNull(calc.letterGrade(95))` | `assertEquals("A", calc.letterGrade(95))` |
+| `assertTrue(g1 >= 0 && g1 <= 4)` | `assertEquals(3.5, calc.gpa(new double[]{95, 85}), EPS)` |
+| `assertTrue(s1 >= 0 && s1 <= 100)` | `assertEquals(100, calc.scholarship(3.9, 16, false))` |
+
+[`results/pit-B1.txt`](results/pit-B1.txt):
+
+```
+>> Line Coverage (for mutated classes only): 25/25 (100%)
+>> Generated 63 mutations Killed 45 (71%)
+>> Mutations with no coverage 0. Test strength 71%
+```
+
+| Оператор | Эхлэл: алагдсан/үүссэн | B1: алагдсан/үүссэн |
+|---|---:|---:|
+| ConditionalsBoundary | 1/14 | 1/14 |
+| RemoveConditional ORDER_IF | 4/14 | 9/14 |
+| RemoveConditional ORDER_ELSE | 5/14 | 14/14 |
+| EmptyObjectReturnVals | 0/5 | 5/5 |
+| PrimitiveReturns | 0/4 | 4/4 |
+| Math | 3/5 | 5/5 |
+| RemoveConditional EQUAL_IF | 2/3 | 3/3 |
+| RemoveConditional EQUAL_ELSE | 2/3 | 3/3 |
+| Switch | 0/1 | 1/1 |
+| **Нийт** | **17/63 (27%)** | **45/63 (71%)** |
+
+**Ажиглалт:** Шинэ оролт нэмэлгүй, зөвхөн assertion-ыг хүчтэй болгоход score 27%-аас 71% болж өссөн. Return value, math, switch, `hasViolation` төрлийн мутантууд бүгд алагдсан. Амьд үлдсэн 18 мутант хоёр бүлэгт хуваагдана:
+- **13 ConditionalsBoundary.** `>=` ба `>` хоёр зөвхөн яг зааг утга дээр ялгаатай үр дүн өгдөг. Харин оролтууд (95, 85, 3.9/16 …) зааг утгаас хол байгаа тул эдгээр мутантыг барьж чадахгүй.
+- **5 ORDER_IF.** `&&`-ийн нэг тал үргэлж үнэн болсон тохиолдол. Үүнийг барихын тулд "голч хүрэлцээтэй ч кредит хүрэлцэхгүй" гэх мэт хослол хэрэгтэй. Мөн сөрөг голч бүхий хүчингүй оролт тест дутуу байна.
+
+Эдгээрийг assertion-ы хүчээр алах боломжгүй, **шинэ оролт** шаардлагатай. Тиймээс B2-оор засна.
+
+### B2 — Зааг утгын тестүүд нэмэх
+
+B1-ийн бүх тестийг хэвээр үлдээгээд дараах тестүүдийг нэмсэн (нийт 6 → 18 тест):
+
+| Метод | Нэмсэн тест | Алах мутант |
+|---|---|---|
+| `letterGrade` | 90/89.99, 80/79.99, 70/69.99, 60/59.99 | Мөр 23–26-ийн boundary |
+| `letterGrade` | 0 → "F", 100 → "A", −0.01 ба 100.01 → throw | Мөр 20-ийн boundary |
+| `gpa` | Үсэг бүрээр тусдаа: {95}=4, {85}=3, {75}=2, {65}=1, {30}=0, мөн холимог {95,85,75,65,30}=2.0 | Switch-ийн салаа бүр |
+| `scholarship` | 3.8/15 → 100, 3.79/15 → 70, 3.8/14 → 70 | Мөр 52-ын boundary ба `&&`-ийн хослол |
+| `scholarship` | 3.4/12 → 70, 3.39/12 → 50, 3.4/11 → 50 | Мөр 53-ын boundary ба `&&`-ийн хослол |
+| `scholarship` | 3.0/0 → 50, 2.99/0 → 0 | Мөр 54-ийн boundary |
+| `scholarship` | gpa 0 / credits 0 → 0, gpa 4/15 → 100, gpa 4/0 → 50 | Мөр 48-ын boundary (оролтын хязгаар) |
+| `scholarship` | Зөрчилтэй үед 3 өөр оролт → 0; −0.01, 4.01, кредит −1 → throw | Мөр 48, 51 |
+
+[`results/pit-B2.txt`](results/pit-B2.txt) (эцсийн):
+
+```
+>> Line Coverage (for mutated classes only): 25/25 (100%)
+>> Generated 63 mutations Killed 63 (100%)
+>> Mutations with no coverage 0. Test strength 100%
+```
+
+![PIT эцсийн тайлан](images/pit-final.png)
+
+### Хэмжилтийн явц
+
+| Хэмжилт | Тест | Line coverage | Алагдсан / үүссэн | Mutation coverage | Эх файл |
+|---|---:|---:|---:|---:|---|
+| Эхлэл (starter) | 6 | 100% | 17 / 63 | **27%** | [`pit-start.txt`](results/pit-start.txt) |
+| B1-ийн дараа | 6 | 100% | 45 / 63 | **71%** | [`pit-B1.txt`](results/pit-B1.txt) |
+| B2-ын дараа | 18 | 100% | 63 / 63 | **100%** | [`pit-B2.txt`](results/pit-B2.txt) |
+
+Line coverage гурван хэмжилтэд 100% хэвээр байхад mutation coverage 27% → 71% → 100% болж өссөн. Хэсэг A-д бүх амьд мутантыг "тест дутуу" гэж ангилсан нь зөв байсныг эцсийн 100% баталж байна: equivalent мутант нэг ч байгаагүй тул Mutation coverage = Test strength = 100%.
+
+> **Тэмдэглэл:** PIT-ийг үргэлж `mvn clean test-compile …` командаар ажиллуулсан. IDE (VS Code/IntelliJ) `target/classes`-ийг өөрийн compiler-ээр дахин compile хийсэн үед string switch-ийн bytecode өөр болж, PIT-ийн "String switch filter" түүнийг шүүж чаддаггүй. Үүний улмаас 63-ын оронд 71 мутант үүссэн удаа гарсан. `clean` нэмснээр Maven-ий javac-аар дахин compile хийгдэж, тоо 63 болж тогтворжсон.
